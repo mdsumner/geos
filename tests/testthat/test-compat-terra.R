@@ -1,5 +1,5 @@
 test_that("conversion from terra works", {
-  skip_if_not_installed("terra")
+  skip_if_not_installed("terra", "1.8-70")
 
   polygon <- terra::vect("POLYGON ((0 -5, 10 0, 10 -10, 0 -5))")
   point <- terra::vect("POINT (0 -5)")
@@ -44,7 +44,7 @@ test_that("conversion from terra works", {
 })
 
 test_that("conversion from terra propagates CRS", {
-  skip_if_not_installed("terra")
+  skip_if_not_installed("terra", "1.8-70")
   polygon <- terra::vect(
     "POLYGON ((0 -5, 10 0, 10 -10, 0 -5))",
     crs = "epsg:4326"
@@ -65,7 +65,7 @@ test_that("conversion from terra propagates CRS", {
 })
 
 test_that("conversion to terra works without a crs", {
-  skip_if_not_installed("terra")
+  skip_if_not_installed("terra", "1.8-70")
 
   pv <- terra::vect("POLYGON ((0 -5, 10 0, 10 -10, 0 -5))")
   pvgv <- terra::vect(as_geos_geometry(pv))
@@ -82,7 +82,7 @@ test_that("conversion to terra works without a crs", {
 
 test_that("as_geos_geometry from terra behaves identical to st_as_sf from sf", {
   skip_if_not_installed("sf")
-  skip_if_not_installed("terra")
+  skip_if_not_installed("terra", "1.8-70")
 
   polygon <- terra::vect(
     "POLYGON ((0 -5, 10 0, 10 -10, 0 -5))",
@@ -96,7 +96,7 @@ test_that("as_geos_geometry from terra behaves identical to st_as_sf from sf", {
 })
 
 test_that("conversion to terra works", {
-  skip_if_not_installed("terra")
+  skip_if_not_installed("terra", "1.8-70")
 
   pv <- terra::vect(
     "POLYGON ((0 -5, 10 0, 10 -10, 0 -5))",
@@ -111,14 +111,72 @@ test_that("conversion to terra works", {
 })
 
 test_that("conversion to terra works with numeric crs", {
-  skip_if_not_installed("terra")
+  skip_if_not_installed("terra", "1.8-70")
   skip_if_not_installed("sf")
 
-  expect_warning(
-    terra::vect(geos_read_wkt("POINT (0 1)", crs = 4326))
-  )
+  v <- expect_silent(terra::vect(geos_read_wkt("POINT (0 1)", crs = 4326)))
+  expect_identical(terra::crs(v, describe = TRUE)$code, "4326")
+
   testthat::expect_s4_class(
     terra::vect(geos_read_wkt("POINT (0 1)", crs = sf::st_crs(4326))),
     "SpatVector"
   )
+})
+
+test_that("conversion to terra of zero-length geometry works", {
+  skip_if_not_installed("terra", "1.8-70")
+
+  v <- terra::vect(geos_geometry())
+  expect_s4_class(v, "SpatVector")
+  expect_equal(nrow(v), 0)
+  expect_identical(terra::crs(v), "")
+
+  v <- terra::vect(geos_geometry(crs = "EPSG:4326"))
+  expect_equal(nrow(v), 0)
+  expect_identical(terra::crs(v, describe = TRUE)$code, "4326")
+})
+
+test_that("conversion to terra maps missing geometries to empty", {
+  skip_if_not_installed("terra", "1.8-70")
+
+  v <- terra::vect(geos_read_wkt(c("POINT (0 1)", NA)))
+  expect_equal(nrow(v), 2)
+  expect_identical(terra::geomtype(v), "points")
+  expect_identical(terra::geom(v, wkt = TRUE)[1], "POINT (0 1)")
+  expect_match(terra::geom(v, wkt = TRUE)[2], "EMPTY$")
+
+  v <- terra::vect(geos_read_wkt(c(NA, "POLYGON ((0 0, 1 0, 1 1, 0 0))")))
+  expect_equal(nrow(v), 2)
+  expect_identical(terra::geomtype(v), "polygons")
+  expect_identical(
+    terra::geom(v, wkt = TRUE)[2],
+    "POLYGON ((0 0, 1 0, 1 1, 0 0))"
+  )
+
+  v <- terra::vect(geos_read_wkt(c(NA_character_, NA_character_)))
+  expect_equal(nrow(v), 2)
+})
+
+test_that("conversion to terra errors for mixed geometry types", {
+  skip_if_not_installed("terra", "1.8-70")
+
+  expect_error(
+    terra::vect(geos_read_wkt(c("POINT (0 1)", "LINESTRING (0 0, 1 1)"))),
+    "mixed geometry types \\(points, lines\\)"
+  )
+  # an empty first feature would otherwise set the type for the rest
+  expect_error(
+    terra::vect(geos_read_wkt(c("POLYGON EMPTY", "POINT (1 1)"))),
+    "mixed geometry types"
+  )
+
+  # single and multi geometries of the same dimension are fine
+  v <- terra::vect(
+    geos_read_wkt(c(
+      "POLYGON ((0 0, 1 0, 1 1, 0 0))",
+      "MULTIPOLYGON (((2 2, 3 2, 3 3, 2 2)))"
+    ))
+  )
+  expect_identical(terra::geomtype(v), "polygons")
+  expect_equal(nrow(v), 2)
 })

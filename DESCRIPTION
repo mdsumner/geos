@@ -27,7 +27,7 @@ RoxygenNote: 7.3.2
 Suggests: 
     testthat (>= 3.0.0),
     vctrs,
-    terra,
+    terra (>= 1.8-70),
     sf
 Imports: 
     libgeos (>= 3.8.1-4),

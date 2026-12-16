@@ -1,3 +1,14 @@
+# geos (development version)
+
+* Safeguard against passing a zero-length crs (`character(0)`) to
+  `terra::vect()` (@mdsumner, #105).
+* `terra::vect()` on a `geos_geometry` now goes through WKB rather than WKT,
+  which requires terra >= 1.8-70 (@mdsumner, #105, #106).
+* `terra::vect()` on a `geos_geometry` now handles zero-length input,
+  maps missing geometries to empty ones, passes a numeric crs to terra as
+  `"EPSG:<code>"`, and errors for mixed geometry types instead of silently
+  coercing them to the type of the first feature (@mdsumner, #106).
+
 # geos 0.2.5
 
 * Added support of `SpatVector` objects from `terra` package (@atsyplenkov,
